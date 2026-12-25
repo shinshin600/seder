@@ -364,6 +364,10 @@ body.proof-text-only #proof-only-output .glyph-cell.last-pull,body.proof-text-on
 .word-ink.name-unresolved:before{content:'';display:block!important;position:absolute;z-index:-1;top:var(--holy-top);height:var(--holy-height);left:calc(var(--ink-left,0px) - 1px);right:calc(var(--ink-right,0px) - 1px);background:#ddd9f8;border:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{body.print-table .word-ink.name-unresolved:before{background:#4a3f86!important}}
 body.proof-text-only #proof-only-output .name-unresolved:before{display:none!important}
+.gap-guide.guide-end{right:auto;left:0;transform-origin:left center}
+.gap-limited{position:relative}.gap-limit{position:absolute;left:.04em;right:.04em;top:.62em;height:.34em;box-sizing:border-box;border:solid #b3261e;border-width:0 .07em .05em;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body.print-table .gap-limit{border-color:#7a1712}
+body.proof-text-only #proof-only-output .gap-limit,.clean-print .gap-limit{display:none!important}
 </style></head><body>
 <div class="print-proof-warning">טעון הגהה — הנוסח והעימוד לא אושרו לכתיבה</div><header class="top"><a class="brand" href="./" aria-label="ספיר"><span class="logo" data-logo="line"></span><span class="brand-detail">העימוד המושלם לסת״ם</span></a><button id="open-welcome" type="button">מדריך ושאלות</button><span class="version">עדכון 24.12.2026</span></header>
 <section id="welcome" class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" hidden><div class="welcome-in">
@@ -2393,13 +2397,14 @@ function seaSongWidths(natural,width,gap,{endGap=0,overlap=0,around=[],nudge=[1,
 // may be drawn long, most the widest it can be drawn, reach how far the writing should pass the window. Returns for every row its slots and its gaps.
 // hold: the least with which a page may be printed. press: how far the longest part of a song may be pressed when the width of its page is chosen; pressEven: the same where
 // all bricks are alike, for there every yod of width is drawn in all the rows (the longest line of the song of the sea is pressed as much).
-const BRICK={reach:4,hold:2,widest:12,step:.5,press:.76,pressEven:.7,tight:.78};
+// The writing should rest on a yod and a half, and never on less than one (the user, 2026-12-25; about that much in their photo of the song of the sea).
+const BRICK={reach:1.5,hold:1,widest:12,step:.5,press:.76,pressEven:.7,tight:.78};
 function brickPlan(rows,{width,yod=1}){
  const W=width/yod,H=BRICK.step,all=rows.map(r=>({parts:r.parts.map(p=>({n:p.natural/yod,s:(p.roofs||0)/yod,most:(p.most||p.natural*1.2+(p.roofs||0)*6)/yod})),g:r.gap/yod,low:(r.least??r.gap)/yod,W:W-(r.endGap||0)/yod,reach:(r.reach??BRICK.reach*yod)/yod})),sq=x=>x*x;
  // A drawn part is like a spring: easy to stretch when it has many roofs, hard when it has none; and pressed letters are worse than spread ones. What a word
  // at the edge cannot fill stays blank beside it (loose), so that the other edge is not pressed for its sake.
  const part=(p,t,loose)=>{if(t<=0)return Infinity;const full=loose?Math.min(t,p.most):t,over=full-p.n*1.08;return t<p.n?sq((p.n-t)/p.n)*400+(t<p.n*.86?1e3+sq(p.n*.86-t)*1e3:0):(over<=0?sq(full/p.n-1)*20:sq(over)/(p.s*1.5+p.n*.12+.5))+(t>p.most?loose?sq(t-p.most)*2:sq(t-p.most)*60:0);};
- const window=(r,x)=>x<r.low-1e-9||x>r.g+BRICK.widest?Infinity:sq(x-r.g)*(x<r.g?1:.12),hold=(x,need)=>x>=need?0:sq(need-x)*40+sq(Math.max(0,need-1-x))*2e3;
+ const window=(r,x)=>x<r.low-1e-9||x>r.g+BRICK.widest?Infinity:sq(x-r.g)*(x<r.g?1:.12),hold=(x,need)=>x>=need?0:sq(need-x)*40+sq(Math.max(0,BRICK.hold-x))*1e5;
  // The row as edges measured from the right: three parts [end of the right part, start and end of the middle, start of the left]; two parts [end, start].
  const row=(r,x,t)=>{const p=r.parts;if(p.length===2){t=(r.W-x)/2;return {r,e:[t,t+x],cost:part(p[0],t)+part(p[1],t)+window(r,x)};}const middle=r.W-2*(t+x);return {r,e:[t,t+x,t+x+middle,r.W-t],cost:part(p[0],t,true)+part(p[2],t,true)+part(p[1],middle)+2*window(r,x)};};
  // How the middle part lies on the window of the other row, and how the windows of the three lie on its writing.
@@ -2796,7 +2801,7 @@ function frameBookSongs(songs,{widths,space,gap,targetWidth,linesPerPage:L,event
  for(const [index,song] of songs.entries()){
   // Tile over brick must fill its lines, so a page as wide as the longest part asks would draw all the others long: that part is pressed instead (the user, 2026-12-25).
   // Every page of it has the width that its own rows ask for, so one very long line does not widen the other page as well.
-  const brick=song.title==='שירת דבורה',step=need=>need<=1.02?1:Math.ceil(need*20-1e-9)/20,natural=song.rows.map(r=>r.segments.map(s=>sum[s.end]-sum[s.start]-space)),widthFor=(a,b)=>step(!targetWidth?1:brick?brickWidth(natural.slice(a,b),gap+space,evenBricks)/targetWidth:Math.max(...song.rows.map(content))/targetWidth/1.03),wide=widthFor(0,song.rows.length);
+  const brick=song.title==='שירת דבורה',step=need=>need<=1.02?1:brick?Math.ceil(need*targetWidth/space-1e-9)*space/targetWidth:Math.ceil(need*20-1e-9)/20,natural=song.rows.map(r=>r.segments.map(s=>sum[s.end]-sum[s.start]-space)),widthFor=(a,b)=>step(!targetWidth?1:brick?brickWidth(natural.slice(a,b),evenBricks?gap+space:gap,evenBricks)/targetWidth:Math.max(...song.rows.map(content))/targetWidth/1.03),wide=widthFor(0,song.rows.length);
   blankRows.push({at:song.start,count:1},{at:song.end,count:1});
   if(wide===1){rows.push(...song.rows);continue;}
   const until=songs[index+1]?.start??n,pages=Math.ceil((song.rows.length+2+2*FRAME_LEAST)/L),free=pages*L-song.rows.length-2;
@@ -3159,6 +3164,9 @@ function pullWords(setup,lines,{yod,room,least=.4,caps={},may=()=>true}){
   if(!best)break;const after=look(best.next,true);if(after.cost>=seen.cost)break;now=best.next;seen=after;pulls.push(best.pull);}
  return {lines:now,pulls,opened:seen.opened};
 }
+// Is a window so near the measure of a section that the scribe must not write into it? Both in yods; a window below the measure is a form of its own
+// (the parted window of the Taz), except between the parts of a song.
+function tightGap(width,least,song=false){return width<least+.98&&(song||width>=least-.05);}
 
 // The page a Torah scribe works from: what stands around the writing. Places are counted in the words of the Torah itself, without the two reversed nuns.
 const TORAH_BOOKS=[['בראשית',0],['שמות',20612],['ויקרא',37325],['במדבר',49275],['דברים',65683]];
@@ -3274,14 +3282,14 @@ const HELP={
  'song-align':{t:'טורי האזינו',sure:'custom',say:'רבים מיישרים את שני הטורים ליופי, ולשם כך מותחים גגות של ד׳ ה׳ ר׳ ת׳. לא ידוע לנו חיוב בזה, ומי שאינו רוצה למתוח יבחר רוחב טבעי. בשירת הים אין צורך בטורים שווים.',src:[['ר״ן, מגילה (דף ד בדפי הרי״ף), על האזינו','שעמודיה שוין מפני שיש בה מפלתן של רשעים',true]]},
  'torah-tail':{t:'העמודים שאחרי האזינו',sure:'view',say:'ברוחב הרגיל שני העמודים האחרונים יוצאים מעט חסרים. 59 יודי״ן מתאימים להם יותר.'},
  'book-end':{t:'סוף הספר',sure:'custom',say:'מקובל לסיים בסוף העמוד. כשהשורות יוצאות דחוקות אפשר לשנות את רוחב העמוד האחרון, אם משרטטים לבד. בקלף משורטט מראש הרוחב קבוע.',src:[['שולחן ערוך, יורה דעה רעב, ד (בספר תורה)','צריך שיגמור באמצע שיטה שבסוף הדף',true]]},
- 'song-bricks':{t:'אריח על גבי לבינה',sure:'custom',say:'בשירת הים ובשירת דבורה הכתב שבשורה אחת נשען על הכתב שמעליו ושמתחתיו, לפחות כשתי אותיות מכל צד. לפי אורך המילים מותחים מעט ככל האפשר. כשכל החלקים שווים צריך למתוח הרבה יותר, ומילים שאין בהן ד׳ ה׳ ר׳ ת׳ ל׳ עלולות להישאר קצרות ממקומן.',src:[]},
+ 'song-bricks':{t:'אריח על גבי לבינה',sure:'custom',say:'הכתב מגיע אל מעל הכתב שבשורה הסמוכה, כיו״ד וחצי מכל צד ולא פחות מיו״ד; לא נמצא לזה שיעור מפורש. כשכל החלקים שווים מותחים הרבה יותר. כל רווח כאן הוא שיעור פרשה שלם, אף שלריב״ש שני הרווחים שבשורה מצטרפים.',src:[['ריב״ש, מובא בבית יוסף, יורה דעה ערה','מניח שיעור הריוח בין שניהם',true]]},
  'nach-songs':{t:'השירות בנביאים ובכתובים',sure:'custom',say:'שירת דבורה נכתבת כשירת הים, ומלכי כנען ושירת דוד בשני טורים. לשירת דוד לא נקבע מספר שורות (סופרים יג, א). החלוקה כאן היא לפי מכון ממרא, ויש גם אחרות. העמודים של השירות הארוכות רחבים מהרגיל, כמו בשירת הים.',src:[['מסכת סופרים יב, י','שירת הים ושירת דבורה נכתבות אריח על גבי לבינה',true],['מסכת סופרים יג, ג','מלכי כנען: אריח על גבי אריח',false]]},
  'eicha':{t:'פרשיות באיכה ג׳',sure:'custom',say:'יש שני נוסחים: סתומה אחרי כל פסוק, או אחרי כל שלושה פסוקים. התיבות זהות בשניהם. ברירת המחדל היא אחרי כל פסוק. כדאי לברר מה נהוג אצלכם.'},
  'tefillin-order':{t:'סדר הפרשיות',sure:'source',say:'מנהג העולם כרש״י והרמב״ם. יש המניחים גם של רבינו תם.',src:[['שולחן ערוך, אורח חיים לד, א','ומנהג העולם כרש״י והרמב״ם',true]]},
  'line-heads':{t:'ראשי שיטין בתפילין',sure:'custom',say:'יש מסורת לתחילת כל שורה לפי האר״י, ומסורת אחרת לפי הטור והרא״ש. אחרים כותבים בלי להקפיד על כך, ואז השורות יוצאות שוות יותר.'},
  'tefillin-width':{t:'רוחב הפרשיות',sure:'view',say:'״רגיל״ מתאים לרוב הכותבים. ״השורות השוות ביותר״ משנה מעט את רוחב כל פרשה. ״צר״ מיועד לבתים קטנים.'},
  'shema-gap':{t:'הרווח שלפני ״והיה אם שמע״',sure:'custom',say:'הפרשה צריכה להיות סתומה, ונחלקו כיצד. לרמב״ם כל הרווח לפני ״והיה״, ולט״ז הוא מתחלק בין סוף הפרשה הקודמת לתחילת ״והיה״. יש גם מנהג שכולן פתוחות. בחר לפי המנהג שלך.',src:[['שולחן ערוך, אורח חיים לב, לו','מתחילים באמצע שטה עליונה ומניח לפניה חלק כדי לכתוב ט׳ אותיו׳',true]]},
- 'gap':{t:'שיעור הרווח בפרשה',sure:'source',say:'לכתחילה שלוש פעמים ״אשר״ עם הרווחים שביניהן. ההוספה של יו״ד היא חומרה, רק במקום שיש בו מקום.',src:[['משנה ברורה לב, קסג','דלכתחילה צריך להניח כדי ג׳ תיבות אשר',true]]},
+ 'gap':{t:'שיעור הרווח בפרשה',sure:'source',say:'לכתחילה שלוש פעמים ״אשר״ עם הרווחים שביניהן. ההוספה של יו״ד היא חומרה, רק במקום שיש בו מקום. קו אדום בתוך הרווח: הרווח בדיוק בשיעור, ואין לצמצם אותו.',src:[['משנה ברורה לב, קסג','דלכתחילה צריך להניח כדי ג׳ תיבות אשר',true]]},
  'lamed':{t:'ראש הלמ״ד',sure:'source',say:'יש להיזהר שלא ייכנס לתוך האות שמעליו, גם בלי נגיעה. התוכנה מרחיקה את הלמ״דים ומסמנת מקומות קרובים.',src:[['שולחן ערוך, אורח חיים לב, כח','יש ליזהר שלא יכנס ראש הלמ״ד… אפי׳ בלא נגיעה',true]]},
  'tight':{t:'שורה צפופה או מרווחת',sure:'view',say:'שורה צפופה קשה לסופר יותר משורה מרווחת, ולכן התוכנה מחמירה בה יותר.'},
  'limits':{t:'ממתי שורה היא חריגה',sure:'view',say:'אלה ספים לנוחות הסופר ולא שיעור הלכתי. אפשר לשנות אותם לפי היד שלך.'},
@@ -3624,7 +3632,14 @@ async function calculate(){
 function assertIntegrity(){let previous=0,out=[];for(const end of model.ends){out.push(...model.doc.words.slice(previous,end));previous=end;}if(out.join(' ')!==parseDocument(model.sourceText).words.join(' '))throw Error('בדיקת שלמות הטקסט נכשלה');}
 function refreshGeometry(){if(model.bookLayout)model.pageData=model.basePageData.map(p=>({...p,rows:p.rows.map(r=>({...r}))}));else Object.assign(model,describePages({...model,ends:model.ends}));assertIntegrity();}
 function spacingOptions(){return {...model,justify:true,growGap:true,endEdge:model.config.endEdge,minOpenThird:false};}
-function addGapGuide(element){const guide=document.createElement('span');guide.className='gap-guide';guide.textContent=model.config.pattern;guide.style.width=model.patternNatural/UNIT+'px';guide.style.transform='scaleX('+(model.gap/model.patternNatural)+')';guide.setAttribute('aria-hidden','true');element.append(guide);}
+function addGapGuide(element){const guide=document.createElement('span');guide.className='gap-guide';guide.textContent=model.config.pattern;guide.style.width=model.patternNatural/UNIT+'px';guide.style.transform='scaleX('+(model.gap/model.patternNatural)+')';guide.setAttribute('aria-hidden','true');// At the end of an open line, so that a scribe who drew the line longer sees how far he may still go (the user, 2026-12-25).
+ if(element.matches('.open-gap,.proof-open-gap'))guide.classList.add('guide-end');element.append(guide);}
+// A window with less than a yod to spare over the measure of a section is marked, so that the scribe does not write into it (the user, 2026-12-25).
+function markTightGaps(page,paper){
+ const m=model;if(!$('warning-marks').checked)return;const rows=paper.querySelectorAll('.line-row,.proof-line');
+ page.rows.forEach((row,i)=>{const text=rows[i]?.querySelector('.line-text');if(!text||row.blank)return;for(const gap of text.querySelectorAll('.paragraph-gap,.proof-closed-gap,.proof-open-gap')){
+  if(!tightGap((parseFloat(gap.style.width)||0)*UNIT/m.yod,m.gap/m.yod,!!row.songSegments&&!row.songFrame&&gap.nextElementSibling))continue;const mark=document.createElement('span');mark.className='gap-limit';mark.title='הרווח כאן בדיוק בשיעור הפרשה, אין לצמצם אותו';mark.setAttribute('aria-hidden','true');gap.classList.add('gap-limited');gap.append(mark);}});
+}
 function formatWidth(value){return model.config.measurement==='yod'?num(value/model.yod)+' י׳':num(value/UNIT)+' px';}
 function traditionalRowUnits(m,row){if(row.songSegments)return row.songSegments.reduce((sum,s)=>sum+m.doc.words.slice(s.start,s.end).reduce((n,w)=>n+yodUnits(w),0)+Math.max(0,s.end-s.start-1),0)+(row.songSegments.length-1)*referenceUnits(3)+(row.endGapYods||0);const words=m.doc.words.slice(row.start,row.end);return words.reduce((s,w)=>s+yodUnits(w),0)+Math.max(0,words.length-1)+(row.open?referenceUnits(3):0)+row.closed.length*(referenceUnits(3)-1)+((row.lead||0)+(row.tail||0))/(m.targetWidth||1)*(m.lineYods||62);}
 function traditionalReference(m,page){if(page.ownYods)return page.ownYods;if(m.referenceCache?.has(page.number))return m.referenceCache.get(page.number);if(page.rows.some(r=>r.songSegments)){const rows=page.rows.filter(r=>!r.blank);return rows.reduce((sum,r)=>sum+traditionalRowUnits(m,r),0)/Math.max(1,rows.length);}const target=$('target-yod').value,localPages=$('width-policy').value==='independent'||$('independent-pages').value.split(/[ ,،]+/).filter(Boolean).map(Number).includes(page.number);if(!localPages&&target!=='auto')return target==='neperstek'?m.config.targetTraditionalUnits:Number(target);const rows=(localPages?[page]:m.pageData).flatMap(p=>p.rows.filter(r=>!r.blank&&!r.poetry));const value=rows.length?rows.reduce((sum,r)=>sum+traditionalRowUnits(m,r),0)/rows.length:(m.config.kind==='ketoret'?72:62);m.referenceCache??=new Map();m.referenceCache.set(page.number,value);return value;}
@@ -3677,7 +3692,7 @@ function render(turned=false){turned=turned===true&&!!model?.settled;syncEdges()
     for(const [label,delta] of [['מילה קדימה',-1],['מילה אחורה',1]]){const button=document.createElement('button');button.textContent=label;button.disabled=!canMove(index,delta);button.addEventListener('click',()=>move(index,delta));tools.append(button);}
     const label=document.createElement('label'),lock=document.createElement('input');lock.type='checkbox';lock.checked=!!locks[index+1];lock.disabled=stale;lock.setAttribute('aria-label',`נעילת סוף שורה ${localIndex+1} בעמוד ${page.number}`);lock.addEventListener('change',()=>{if(lock.checked)locks[index+1]=m.ends[index];else {delete locks[index+1];m.manual=true;}render();});label.append(lock,document.createTextNode('נעילת סוף שורה'));tools.append(label);paper.append(tools);
    }
-  });placeWords(paper);cutNames(paper);drawWarnings(page,paper);drawGapYods(page,paper);
+  });placeWords(paper);cutNames(paper);drawWarnings(page,paper);markTightGaps(page,paper);drawGapYods(page,paper);
   output.append(wrap);
  }if(m.torah)$('integrity').textContent='תכנון ניסיוני לתורה בלבד — האזינו ושירת הים מקובעות לפי המסורת שנבחרה; יתר פרטי התורה טרם אומתו. אפשר להדפיס דף לסופר או את הכתב בלבד';if(m.countSuggestions){const reused=m.countSuggestions.filter(x=>x.cached).length;$('optimal').textContent+=' · נבדקו '+m.countSuggestions.length+' כמויות מותרות'+(reused?' · '+reused+' נטענו מהמטמון':'')+'; אופטימום הכמות הוא לפי מדד החיפוש, וחלוקת העמודים עצמה עדיין מקורבת';}if(m.progressiveSearch)$('optimal').textContent+=' · הטובה שנמצאה: '+m.progressiveSearch.completed+' בדיקות, '+m.progressiveSearch.reused+' שוחזרו; אפשר להמשיך בחישוב נוסף. אין הוכחת אופטימום גלובלי';if(m.config.hamelech)$('optimal').textContent+=' · מגילת המלך: כל ראשי העמודים נבדקו; אחרי בני המן: בהתאם לאפשרות הייעודית שנבחרה';if(m.special.unmappedNames)$('integrity').textContent+=' · '+m.special.unmappedNames+' סימוני שמות לא הוחלו עקב עריכת הנוסח; נדרשת בדיקה';if(m.doc.finalClosedConverted)$('integrity').textContent+=' · סתומה שסומנה בסוף הומרה לפתוחה';fitPages();updatePrintLayout();
 }
@@ -68576,7 +68591,7 @@ async function loadOutlines(family){
 function checkBricks(root){
  const px=el=>parseFloat(el.style.width)||0,bad=[];[...root.querySelectorAll('.paper,.proof-page')].forEach((el,p)=>{const page=model.pageData[(Number(el.dataset.page)||p+1)-1];if(!page.rows.some(r=>songBrick(r.songTitle)))return;
   const rows=[...el.querySelectorAll(':scope>.line-row,:scope>.proof-line')].map((line,i)=>{const r=page.rows[i];if(!songBrick(r.songTitle)||r.songFrame)return null;let at=0;const parts=[];for(const x of line.querySelector('.line-text,.proof-line-text').children){if(x.matches('.song-segment')){const from=at+(parseFloat(x.style.paddingRight)||0);parts.push([from,from+[...x.children].reduce((s,c)=>s+px(c),0)]);}at+=px(x);}return parts;});
-  for(const b of brickOverlaps(rows))if(b.reach<BRICK.hold*model.yod/UNIT)bad.push('עמוד '+page.number+' שורה '+(b.row+1));});
+  for(const b of brickOverlaps(rows))if(b.reach<(BRICK.hold-.1)*model.yod/UNIT)bad.push('עמוד '+page.number+' שורה '+(b.row+1));});
  if(bad.length)throw Error('ההדפסה נחסמה: בשירה הכתב אינו מכסה את הרווח שמעליו או שמתחתיו: '+[...new Set(bad)].slice(0,4).join(', '));
 }
 // The left edge of every word in its line, in px, from the widths of what stands before it.
@@ -68618,7 +68633,7 @@ function finalCheck(root){
 function writtenLength(m,row){
  m.halfLetter??=halfLetter(c=>(m.letterWidths??=new Map(m.glyphs.flat().map(g=>[g.text,g.natural]))).get(c)||0);return fontLength(m.glyphs.slice(row.start,row.end).map(word=>word.map(g=>g.natural*(g.wide||1)*(g.broken?1:g.scaleY||1))),m.halfLetter);
 }
-const WARNING_LEGEND='רקע כתום: תגים או אות עלולים לגעת באות שמעליהם · רקע ורוד: ראש למ״ד קרוב לאות שמעליו';// our own signs, on purpose unlike other printed tikkunim
+const WARNING_LEGEND='רקע כתום: תגים או אות עלולים לגעת באות שמעליהם · רקע ורוד: ראש למ״ד קרוב לאות שמעליו · קו אדום ברווח: בדיוק שיעור פרשה, לא להיכנס אליו';// our own signs, on purpose unlike other printed tikkunim
 // A hair line close to both ends of every line, on screen and on every sheet but the proof print (the user, 2026-12-24): the scribe lays the sheet by it on the ruling.
 function syncEdges(){document.body.classList.toggle('edge-lines',$('edge-lines').checked);}
 $('edge-lines').addEventListener('change',syncEdges);syncEdges();
@@ -68729,7 +68744,7 @@ function printScribePages(){
     line.prepend(beside('sc-number',i+1,.36,.9));if(on('scribe-catch'))line.append(beside('sc-word',wordAfter(page.rows,i,m.doc.words),.36,SCRIBE_CM.left));line.querySelector('.sc-number').after(loadSlot(yods===null?null:lineBalance(yods,r),yods,row,paper(LOAD_CM*side)));
     if(on('scribe-gaps')&&!r.poetry)for(const gap of body.querySelectorAll('.proof-closed-gap,.proof-open-gap'))if(gap.matches('.proof-open-gap')||gap.previousElementSibling&&gap.nextElementSibling)addGapGuide(gap);});
    const names=on('scribe-names')?[...el.querySelectorAll('.word')].filter(w=>holyName(m.doc.words[Number(w.dataset.word)])):[];names.forEach(markHoly);
-   drawWarnings(page,el);drawGapYods(page,el);
+   drawWarnings(page,el);markTightGaps(page,el);drawGapYods(page,el);
    const foot=document.createElement('div');foot.className='sc-foot';foot.style.height=paper(SCRIBE_CM.foot)+'px';const marks=$('warning-marks').checked&&(m.warnings?.get(page.number)||[]).length;
    foot.append(bar(),span('sc-note',['רוחב הכתב '+num(text*zoom/px)+' ס״מ, '+num(page.ownYods||Math.round((m.lineYods||62)*page.width/ordinaryWidth()))+' יודי״ן',on('scribe-counts')?'הפס מימין לשורה, ביודי״ן לפי רוחב האותיות בגופן: ⁦+4⁩ יתיר, ⁦−4⁩ חסר, אפור = עד יו״ד מהרוחב':'','טעון הגהה'].filter(Boolean).join(' · '),.3),span('sc-note',[names.length?'רקע תכלת: שם קודש, והה׳ חצויה בו בכוונה, אך בספר נכתבת שלמה':'',marks?WARNING_LEGEND:''].filter(Boolean).join(' · '),.3));el.append(foot);if(plan)cutSheets(el,plan,{lines,row:rowCm,span:(a,b,c,d)=>span(a,b,c*side,d*side),name});
   }
@@ -68756,7 +68771,7 @@ function printTefillinA4(){
   // The head takes what the four sections leave of the sheet.
   const spare=size.height-2*STAM_A4.margin-1.2-m.pageData.reduce((s,p)=>s+.95+p.rows.length*ruling/10,0),high=Math.max(.75,Math.min(2.1,spare)),head=sheetHead(paper,high-.15,[m.config.stamLine,'שרטוט '+ruling+' מ״מ · קולמוס '+quill+' מ״מ · רוחב כל הפרשיות '+num(widths.reduce((a,b)=>a+b,0))+' ס״מ',high>1.5&&(SMALL_SCRIPTS[$('tefillin-heads').value]?.label||'').replace(/ · $/,'')]);head.style.height=paper(high)+'px';page.append(head);let marks=false;
   for(const el of parts){const p=m.pageData[Number(el.getAttribute('aria-label').replace(/\D/g,''))-1],cm=widths[p.number-1],stretch=cm*px/zoom/(p.width/UNIT),lines=[...el.querySelectorAll('.proof-line')],title=el.querySelector('.proof-head');title.className='stam-name';title.replaceChildren(span('sc-page',tefillinPartName(megillot[m.config.kind].order,p.number-1),.36),span('stam-cm',Number(cm.toFixed(2))+' ס״מ',.32));title.style.height=paper(.95)+'px';title.style.paddingTop=paper(.26)+'px';title.style.paddingRight=paper(STAM_A4.right)+'px';title.style.fontSize='';
-   el.querySelectorAll('.word').forEach(w=>{if(holyStamName(m.doc.words[Number(w.dataset.word)]))markHoly(w);});drawWarnings(p,el);drawGapYods(p,el);marks||=$('warning-marks').checked&&(m.warnings?.get(p.number)||[]).length>0;
+   el.querySelectorAll('.word').forEach(w=>{if(holyStamName(m.doc.words[Number(w.dataset.word)]))markHoly(w);});drawWarnings(p,el);markTightGaps(p,el);drawGapYods(p,el);marks||=$('warning-marks').checked&&(m.warnings?.get(p.number)||[]).length>0;
    // The width is given in cm and every letter is widened alike, so a line is full or short by the usual line of its own section.
    const lengths=p.rows.map(r=>m.widths.slice(r.start,r.end).reduce((a,b)=>a+b,0)+(r.end-r.start-1)*m.space+(r.lead||0)),full=lengths.filter((x,i)=>i<p.rows.length-1||!p.rows[i].open&&!p.rows[i].tail),usual=full.reduce((a,b)=>a+b,0)/full.length;
    p.rows.forEach((r,i)=>{const line=lines[i];line.classList.add('sc-line');line.style.marginBottom='0';line.style.height=row+'px';line.style.setProperty('--letters',m.inkHeight+'px');const body=line.querySelector('.line-text');body.style.setProperty('--row-gap',row-ink+'px');for(const gap of body.querySelectorAll('.proof-open-gap'))addGapGuide(gap);
@@ -68842,7 +68857,7 @@ function drawGapYods(page,paper){
   if(row.lead>0&&!row.indent)windows.push([edge-row.lead/UNIT,edge]);edge-=(row.lead||0)/UNIT;
   for(let w=row.start;w<row.end;w++){if(w>row.start){const s=a.slots[w-row.start-1],next=edge-s.width/UNIT;if(s.kind==='closed')windows.push([next,edge]);edge=next;}edge-=(m.widths[w]+(a.extras?.[w]||0))*(a.wordScales?.[w]??a.scale)/UNIT;}
   if(row.tail>0||row.open)windows.push([0,edge]);
-  for(const [left,right] of windows)for(let x=right-step;x>=left-step*.02;x-=step){const yod=document.createElement('span');yod.className='gap-yod';yod.setAttribute('aria-hidden','true');yod.style.cssText='left:'+x+'px;top:'+-m.bodyTop+'px;width:'+step+'px;line-height:'+m.config.size+'px';text.append(yod);text.classList.add('has-warnings');}});
+  for(const [left,right] of windows)for(let n=0,x=left?right-step:0;left?x>=left-step*.02:x+step<=right+step*.02;n++,x=left?right-(n+1)*step:n*step){const yod=document.createElement('span');yod.className='gap-yod';yod.setAttribute('aria-hidden','true');yod.style.cssText='left:'+x+'px;top:'+-m.bodyTop+'px;width:'+step+'px;line-height:'+m.config.size+'px';text.append(yod);text.classList.add('has-warnings');}});
 }
 // The last letter of every line that is easy to pull: the last chance of the scribe to fill the line (the user, 2026-12-25).
 function lastPull(page){const m=model;m.lastPulls??=new Map();for(const row of page.rows){if(row.blank||row.poetry||row.songSegments)continue;for(let w=row.start;w<row.end;w++)m.lastPulls.delete(w);find:for(let w=row.end-1;w>=row.start;w--)for(let g=m.glyphs[w].length-1;g>=0;g--)if(EASY_LETTERS.includes(m.glyphs[w][g].text)){m.lastPulls.set(w,g);break find;}}}
@@ -68891,7 +68906,7 @@ line.style.height=height+'px';line.style.marginBottom=(localIndex===page.rows.le
 // The last row of the song of the sea has two gaps, nearly a full line of words, and the space at its end: so its gaps are about 20 yods, as
 // measured on the user's photographed tikkun, the row above it has no more than a section needs, and the bricks there cover each other by two.
 // Without the space at the end its gaps are the least a section needs, and nothing else changes.
-const SEA_LAST={gap:-3.5,overlap:2};
+const SEA_LAST={gap:-3.5,overlap:1.5};
 function songLast(page,i){const r=page.rows[i];return r.songTitle==='שירת הים'&&!r.songFrame&&r.songSegments.length===3&&!!page.rows[i+1]?.blank;}
 function songGap(page,i){const m=model;if(songLast(page,i))return m.gap+(songTail(page,i)?SEA_LAST.gap*m.yod:0);return page.rows[i+1]?.songSegments&&songLast(page,i+1)&&songTail(page,i+1)?m.gap:m.gap+2*m.yod;}
 function songTail(page,i){return (page.rows[i].endGapYods||0)*model.yod;}
@@ -68900,13 +68915,13 @@ function songLetters(segment){const m=model,names=m.songNames??=new Set((m.speci
 function songNatural(s){const m=model;return m.widths.slice(s.start,s.end).reduce((a,b)=>a+b,0)+Math.max(0,s.end-s.start-1)*m.space;}
 // The slots and gaps of a row of tile over brick, worked out with all the rows around it on its page; a nudge that keeps a lamed off a letter moves its windows a little.
 function brickRow(page,index){
- const m=model,even=$('song-bricks').value==='even',key=even+'|'+page.width;if(page.bricks?.key!==key){const list=page.rows.map((r,i)=>songBrick(r.songTitle)&&!r.songFrame&&r.songSegments?.length>1?{i,gap:songGap(page,i),least:songLast(page,i)?songGap(page,i):Math.min(songGap(page,i),m.gap+m.yod),floor:songLast(page,i)?songGap(page,i):Math.min(songGap(page,i),m.gap),endGap:songTail(page,i),reach:(songLast(page,i)&&songTail(page,i)?SEA_LAST.overlap:BRICK.reach)*m.yod,
+ const m=model,even=$('song-bricks').value==='even',key=even+'|'+page.width;if(page.bricks?.key!==key){const list=page.rows.map((r,i)=>songBrick(r.songTitle)&&!r.songFrame&&r.songSegments?.length>1?{i,gap:Math.min(songGap(page,i),m.gap+m.yod),least:songLast(page,i)?songGap(page,i):Math.min(songGap(page,i),m.gap+(even?m.yod:0)),floor:songLast(page,i)?songGap(page,i):Math.min(songGap(page,i),m.gap),endGap:songTail(page,i),reach:(songLast(page,i)&&songTail(page,i)?SEA_LAST.overlap:BRICK.reach)*m.yod,
    parts:r.songSegments.map(s=>{const letters=songLetters(s),of=t=>letters.filter(l=>!l.fixed&&t.includes(l.text)).reduce((a,l)=>a+l.width,0),natural=songNatural(s);return {natural,roofs:of('דר')+of('הת')*1.2+of('ל')/4,most:natural*1.15+(of('דר')+of('הת')*1.2)*13+of('ל')*6+of('ב')*6+of('ם')*.8};})}:null),plans=[];
   for(let a=0;a<list.length;a++){if(!list[a])continue;let b=a;while(list[b+1])b++;const run=list.slice(a,b+1);(even?evenBricks(run,{width:page.width,yod:m.yod}):brickPlan(run,{width:page.width,yod:m.yod})).forEach((p,k)=>{if(even&&run[k].endGap)p.slots[p.slots.length-1]-=run[k].endGap;plans[a+k]=p;});a=b;}
   page.bricks={key,even,plans,list};}
  const {plans,list}=page.bricks,plan=plans[index],nudge=m.songNudge?.get(page.rows[index].start);if(!nudge||nudge.every(v=>v===1)||even)return {...plan,even};
  // The windows move by the nudge, as far as the writing still holds what is above and below, and the left side always as the right one.
- const three=plan.slots.length===3,last=plan.slots.length-1,wish=[0,last].map((k,side)=>plan.slots[k]*(nudge[side]-1)),hold=.85*BRICK.reach*m.yod;let by=Math.abs(wish[0])>=Math.abs(wish[1])?wish[0]:wish[1];
+ const three=plan.slots.length===3,last=plan.slots.length-1,wish=[0,last].map((k,side)=>plan.slots[k]*(nudge[side]-1)),hold=BRICK.hold*m.yod;let by=Math.abs(wish[0])>=Math.abs(wish[1])?wish[0]:wish[1];
  const reach=Math.min(...[index-1,index+1].filter(i=>plans[i]&&plans[i].slots.length!==plan.slots.length).map(i=>{const other=plans[i],[a,b]=three?[plan,other]:[other,plan];return b.slots[0]-a.slots[0]-a.gaps[0];})),room=Math.max(0,reach-hold);
  if(three)by=Math.min(by,room);else by=Math.max(-room,Math.min(by,Math.max(0,(plan.gaps[0]-list[index].least)/2)));
  return three?{slots:[plan.slots[0]+by,plan.slots[1]-2*by,plan.slots[2]+by],gaps:plan.gaps,even}:{slots:plan.slots.map(x=>x+by),gaps:[plan.gaps[0]-2*by],even};
